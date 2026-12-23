@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Tài khoản: ai cũng đọc được để kiểm tra đăng nhập, chỉ được tạo mới, không sửa/xóa
+    match /accounts/{user} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll(['name', 'salt', 'hash']);
+      allow update, delete: if false;
+    }
+    // Tiến độ học: đọc để làm bảng xếp hạng, ghi khi học
+    match /progress/{user} {
+      allow read: if true;
+      allow write: if request.resource.data.user == user;
+    }
+  }
+}
