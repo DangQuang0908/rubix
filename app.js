@@ -26,6 +26,7 @@
     lock: '<svg viewBox="0 0 24 24"><rect fill="currentColor" x="5" y="10" width="14" height="11" rx="3"/><path stroke="currentColor" stroke-width="2.6" fill="none" d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>',
     check: '<svg viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" fill="none" d="m4 12 5 5L20 6"/></svg>',
     snow: '<svg viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"/></svg>',
+    crown: '<svg viewBox="0 0 24 24" style="color:#e0a100"><path fill="currentColor" d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 12H5z"/><path fill="#fff" opacity=".5" d="M6 17h12v1.5H6z"/></svg>',
     timer: '<svg viewBox="0 0 24 24"><circle stroke="currentColor" stroke-width="2.6" fill="none" cx="12" cy="13" r="8"/><path stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M12 13V9M9 2h6"/></svg>'
   };
 
@@ -35,7 +36,7 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } },
     del(k) { try { localStorage.removeItem(k); } catch { } }
   };
-  let db = null;
+  let db = null, fbAuth = null;
   async function connect() {
     // Bản Vercel: dùng Firebase Firestore nếu đã dán cấu hình vào js/firebase-config.js
     const cfg = window.FIREBASE_CONFIG;
@@ -43,6 +44,7 @@
       try {
         if (!firebase.apps.length) firebase.initializeApp(cfg);
         db = firebase.firestore();
+        fbAuth = firebase.auth ? firebase.auth() : null;
         return;
       } catch (x) { console.warn('Firebase lỗi, dùng bộ nhớ trình duyệt', x); db = null; }
     }
@@ -91,9 +93,25 @@
     color: COLORS[Math.floor(Math.random() * COLORS.length)], created: Date.now()
   });
 
+  // ===== VIP =====
+  const PLANS = [
+    { id: 'W', name: 'Gói tuần', days: 7, price: 2000 },
+    { id: 'M', name: 'Gói tháng', days: 30, price: 5000, tag: 'Phổ biến' },
+    { id: 'Y', name: 'Gói năm', days: 365, price: 39000, tag: 'Tiết kiệm nhất' }
+  ];
+  const vnd = n => Number(n || 0).toLocaleString('vi-VN') + 'đ';
+  let VIP = { until: 0 };
+  const isVip = () => (VIP.until || 0) > Date.now();
+  async function loadVip() {
+    if (!db || !U) return;
+    try { const s = await db.doc('vip/' + U).get(); VIP = s.exists ? { ...s.data() } : { until: 0 }; } catch { }
+  }
+  const ADMIN_CFG = () => window.RUBIX_ADMIN || {};
+  const isAdminUser = () => (ADMIN_CFG().users || []).map(x => String(x).toLowerCase()).includes(U);
+
   const ALL = []; Course.units.forEach((u, ui) => u.lessons.forEach(l => ALL.push({ l, u, ui })));
   const isDone = id => (P.done[id] || 0) > 0;
-  const unlocked = i => i === 0 || isDone(ALL[i - 1].l.id);
+  const unlocked = i => i === 0 || isVip() || isDone(ALL[i - 1].l.id);
   const lessonsDone = () => Object.values(P.done).filter(n => n > 0).length;
 
   function regen() {
@@ -215,7 +233,7 @@
   });
 
   function logout() {
-    LS.del('rbx_session'); U = null; P = null;
+    LS.del('rbx_session'); U = null; P = null; VIP = { until: 0 };
     $('#fPin').value = ''; setReg(false); showAuth(); location.hash = '';
   }
 
@@ -223,6 +241,7 @@
   const TABS = [['hoc', 'Học', 'book'], ['luyen', 'Luyện', 'dumb'], ['xephang', 'Xếp hạng', 'trophy'], ['hoso', 'Hồ sơ', 'user'], ['cuahang', 'Cửa hàng', 'cart']];
   function enterApp(isNew) {
     regen(); dailyCheck(); checkAch(); save();
+    loadVip().then(() => { if (P) route(); });
     $('#boot').classList.add('hide'); $('#auth').classList.add('hide');
     $('#app').classList.remove('hide'); $('#tabs').classList.remove('hide');
     $('#tabsIn').innerHTML = TABS.map(([id, n, ic]) => `<a href="#${id}" data-t="${id}">${I[ic]}<span>${n}</span></a>`).join('');
@@ -233,7 +252,7 @@
     const doneToday = P.lastDay === today();
     return `<button class="stat st-fire ${doneToday ? '' : 'st-off'}" data-act="streak" aria-label="Chuỗi ${P.streak} ngày">${I.fire}${P.streak}</button>
       <button class="stat st-gem" data-act="gem" aria-label="${P.gems} đá quý">${I.gem}${P.gems}</button>
-      <button class="stat st-heart" data-act="heart" aria-label="${P.hearts} tim">${I.heart}${P.hearts}</button>
+      <button class="stat st-heart" data-act="heart" aria-label="${isVip() ? 'Tim vô hạn' : P.hearts + ' tim'}">${I.heart}${isVip() ? '∞' : P.hearts}</button>
       <button class="stat st-xp" data-act="xp" aria-label="${P.xp} XP">${I.bolt}${P.xp}</button>`;
   }
   function bindStats(root) {
@@ -278,6 +297,7 @@
   }
   function heartSheet() {
     regen();
+    if (isVip()) { sheet(`<div class="say"><div>${M('love')}</div><div class="bubble"><h3>Tim vô hạn</h3><p>Bạn đang là VIP đến ${new Date(VIP.until).toLocaleDateString('vi-VN')}. Sai bao nhiêu cũng không mất tim!</p></div></div><button class="btn wide" id="ok">Tuyệt</button>`, (p, c) => p.querySelector('#ok').onclick = c); return; }
     const next = P.hearts < MAX_HEARTS ? Math.ceil((HEART_MS - (Date.now() - P.heartsTs)) / 60000) : 0;
     sheet(`<div class="say"><div>${M(P.hearts ? 'love' : 'cry')}</div><div class="bubble"><h3>${P.hearts}/${MAX_HEARTS} tim</h3><p>${P.hearts < MAX_HEARTS ? `Tim tiếp theo sau ${next} phút.` : 'Đầy tim rồi!'} Trả lời sai sẽ mất 1 tim. Ôn tập để nhận thêm tim.</p></div></div>
       <div class="row"><button class="btn ghost" id="pr">Ôn tập +1 tim</button><button class="btn" id="sh">Cửa hàng</button></div>`, (p, c) => {
@@ -289,6 +309,7 @@
   function route() {
     if (!P) return;
     const tab = (location.hash || '#hoc').slice(1);
+    if (tab === 'admin') { document.querySelectorAll('#tabsIn a').forEach(a => a.removeAttribute('aria-current')); topbar(); stopTimerLoop(); viewAdmin(); window.scrollTo(0, 0); return; }
     const known = TABS.some(t => t[0] === tab) ? tab : 'hoc';
     document.querySelectorAll('#tabsIn a').forEach(a => { if (a.dataset.t === known) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     topbar();
@@ -368,7 +389,7 @@
   }
   function startLesson(i) {
     regen();
-    if (P.hearts <= 0) { outOfHearts(); return; }
+    if (P.hearts <= 0 && !isVip()) { outOfHearts(); return; }
     const { l, u } = ALL[i];
     L = { i, l, u, practice: false, phase: 'teach', ti: 0, queue: l.ex.map(e => ({ ...e })), total: l.ex.length, right: 0, mistakes: 0, t0: Date.now() };
     openLesson();
@@ -408,7 +429,7 @@
     const el = $('#lesson');
     const pct = L.phase === 'teach' ? 0 : Math.round(L.right / L.total * 100);
     let head = `<div class="lhead"><button class="x" id="lx" aria-label="Thoát bài học">${I.close}</button><div class="bar" role="progressbar" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
-      <span class="stat st-heart">${L.practice ? I.dumb.replace('<svg', '<svg style="color:var(--gem)"') : I.heart + P.hearts}</span></div>`;
+      <span class="stat st-heart">${L.practice ? I.dumb.replace('<svg', '<svg style="color:var(--gem)"') : I.heart + (isVip() ? '∞' : P.hearts)}</span></div>`;
     let body = '', foot = '';
     if (L.phase === 'teach') {
       const t = L.l.teach[L.ti];
@@ -527,7 +548,7 @@
     else {
       L.mistakes++;
       L.queue.push({ ...L.queue[0] });
-      if (!L.practice) { P.hearts = Math.max(0, P.hearts - 1); if (P.hearts < MAX_HEARTS && P.heartsTs > Date.now() - 1000) P.heartsTs = Date.now(); save(); }
+      if (!L.practice && !isVip()) { P.hearts = Math.max(0, P.hearts - 1); if (P.hearts < MAX_HEARTS && P.heartsTs > Date.now() - 1000) P.heartsTs = Date.now(); save(); }
     }
     renderLesson();
   }
@@ -539,7 +560,7 @@
       renderLesson(); return;
     }
     if (L.phase === 'ex') {
-      if (!L.ok && !L.practice && P.hearts <= 0) { L.phase = 'fail'; renderLesson(); return; }
+      if (!L.ok && !L.practice && !isVip() && P.hearts <= 0) { L.phase = 'fail'; renderLesson(); return; }
       L.queue.shift();
       if (!L.queue.length) { finish(); return; }
       newEx(); renderLesson(); return;
@@ -556,7 +577,7 @@
     const perfect = L.mistakes === 0;
     let xp = L.practice ? 5 : first ? 10 : 5;
     if (perfect) xp += 5;
-    const gems = L.practice ? 2 : first ? 5 : 2;
+    const gems = (L.practice ? 2 : first ? 5 : 2) * (isVip() ? 2 : 1);
     addXp(xp); P.gems += gems;
     if (L.practice) { P.hearts = Math.min(MAX_HEARTS, P.hearts + 1); }
     else P.done[L.l.id] = (P.done[L.l.id] || 0) + 1;
@@ -672,6 +693,9 @@
     let list = [];
     const timer = setTimeout(() => { const el = $('#lbLoad'); if (el) el.textContent = 'Mạng hơi chậm, đang thử tiếp…'; }, 10000);
     try { list = await store.board(); } catch { list = [P]; }
+    const vipSet = new Set();
+    if (db) { try { (await db.collection('vip').get()).docs.forEach(d => { const x = d.data(); if ((x.until || 0) > Date.now() && x.user) vipSet.add(x.user); }); } catch { } }
+    if (isVip()) vipSet.add(U);
     clearTimeout(timer);
     if (location.hash !== '#xephang') return;
     if (!list.some(x => x.user === U)) list.push(P);
@@ -679,7 +703,7 @@
     $('#lbLoad').textContent = db ? `${list.length} người chơi` : 'Bảng xếp hạng chung cần máy chủ dữ liệu, hiện chỉ có bạn trên máy này.';
     $('#lb').innerHTML = list.map((x, k) => `<li class="${x.user === U ? 'me' : ''}"><span class="rank ${k < 3 ? 'g' + (k + 1) : ''}">${k + 1}</span>
       <span class="av" style="background:${/^#[0-9a-f]{6}$/i.test(x.color) ? x.color : '#1e6bff'}">${esc((x.name || '?').trim().charAt(0).toUpperCase())}</span>
-      <span><b>${esc(x.name || x.user)}</b><br><small style="color:var(--mut)">${I.fire.replace('<svg', '<svg width="14" height="14" style="color:var(--org);vertical-align:-2px"')} ${+x.streak || 0} ngày</small></span>
+      <span><b style="${vipSet.has(x.user) ? 'color:#e0a100' : ''}">${esc(x.name || x.user)}${vipSet.has(x.user) ? ' <span class="vipb">VIP</span>' : ''}</b><br><small style="color:var(--mut)">${I.fire.replace('<svg', '<svg width="14" height="14" style="color:var(--org);vertical-align:-2px"')} ${+x.streak || 0} ngày</small></span>
       <b style="color:var(--yel)">${+x.xp || 0} XP</b></li>`).join('');
   }
 
@@ -691,6 +715,7 @@
     const goals = [[10, 'Thong thả'], [20, 'Bình thường'], [30, 'Nghiêm túc'], [50, 'Cuồng nhiệt']];
     v.innerHTML = `<div class="view">
       <div class="prof"><div id="pM">${M(P.pose || 'idle')}</div><div><h2>${esc(P.name)}</h2><p>@${esc(U)} · tham gia ${esc(joined)}</p><claude-share style="margin-top:8px;display:inline-block"></claude-share></div></div>
+      ${isVip() ? `<div class="card vipcard"><h2>${I.crown} Thành viên VIP</h2><p style="margin:0">Còn hạn đến <b>${new Date(VIP.until).toLocaleDateString('vi-VN')}</b>. Tim vô hạn, mở mọi bài, x2 đá quý.</p></div>` : `<div class="card vipcard"><h2>${I.crown} Nâng cấp VIP</h2><p style="margin:0 0 10px">Tim vô hạn, mở khóa mọi bài, x2 đá quý. Chỉ từ ${vnd(PLANS[0].price)}/tuần.</p><button class="btn" id="goVip">Xem gói VIP</button></div>`}
       <div class="card"><h2>Thống kê</h2><div class="grid2">
         ${stat('fire', 'var(--org)', P.streak, 'Chuỗi ngày')}${stat('star', 'var(--yel)', P.best, 'Kỷ lục chuỗi')}
         ${stat('bolt', 'var(--yel)', P.xp, 'Tổng XP')}${stat('book', 'var(--green)', lessonsDone() + '/' + ALL.length, 'Bài đã xong')}
@@ -700,17 +725,21 @@
       <div class="card"><h2>Thành tích</h2><div class="ach">${ACH.map(a => `<div class="${P.ach.includes(a.id) ? '' : 'off'}"><i style="background:${a.c}">${I[a.ic]}</i><span><b>${esc(a.name)}</b><small>${esc(a.desc)}</small></span></div>`).join('')}</div></div>
       <div class="card"><h2>Hành động của Rubix</h2><p style="margin:0 0 10px;color:var(--mut)">Chọn hành động yêu thích để hiện trên hồ sơ.</p>
         <div class="gal">${Object.keys(Mascot.POSES).map(p => `<button data-p="${p}" aria-pressed="${P.pose === p}">${M(p, true)}${esc(Mascot.LABELS[p])}</button>`).join('')}</div></div>
+      ${isAdminUser() ? '<button class="btn ghost wide" id="goAdmin" style="margin-bottom:12px">Trang quản trị</button>' : ''}
       <button class="btn ghost wide" id="out" style="color:var(--red);margin-bottom:20px">Đăng xuất</button>
     </div>`;
     v.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { P.goal = +b.dataset.g; save(); viewProfile(); toast('Đã đặt mục tiêu ' + P.goal + ' XP/ngày'); });
     v.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { P.pose = b.dataset.p; save(); $('#pM').innerHTML = M(P.pose); v.querySelectorAll('[data-p]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $('#out').onclick = logout;
+    $('#goVip')?.addEventListener('click', () => location.hash = 'cuahang');
+    $('#goAdmin')?.addEventListener('click', () => location.hash = 'admin');
   }
 
   // ===== Cửa hàng =====
   function viewShop() {
     const v = $('#view');
     v.innerHTML = `<div class="view shop"><div class="say"><div>${M('wink')}</div><div class="bubble"><h3>Cửa hàng</h3><p>Bạn có <b style="color:var(--gem)">${P.gems} đá quý</b>. Kiếm thêm bằng cách học bài!</p></div></div>
+      <div id="vipBox"></div>
       <div class="item"><span style="color:var(--gem)">${I.snow}</span><div><h3>Đá băng giữ chuỗi</h3><p>Lỡ một ngày không học, chuỗi vẫn giữ nguyên. Đang có ${P.freezes}/2.</p></div><button class="btn" id="bFreeze" ${P.freezes >= 2 || P.gems < 50 ? 'disabled' : ''}>${I.gem.replace('<svg', '<svg width="20" height="20"')}50</button></div>
       <div class="item"><span style="color:var(--red)">${I.heart}</span><div><h3>Hồi đầy tim</h3><p>Nạp lại đủ ${MAX_HEARTS} tim ngay lập tức.</p></div><button class="btn" id="bHeart" ${P.hearts >= MAX_HEARTS || P.gems < 60 ? 'disabled' : ''}>${I.gem.replace('<svg', '<svg width="20" height="20"')}60</button></div>
       <div class="item"><span style="color:var(--yel)">${I.bolt}</span><div><h3>Ôn tập miễn phí</h3><p>Không có đá quý? Ôn tập để nhận +1 tim.</p></div><button class="btn ghost" id="bPrac">Ôn</button></div>
@@ -718,6 +747,113 @@
     $('#bFreeze').onclick = () => { P.gems -= 50; P.freezes++; save(); toast('Đã mua đá băng!'); route(); };
     $('#bHeart').onclick = () => { P.gems -= 60; P.hearts = MAX_HEARTS; P.heartsTs = Date.now(); save(); toast('Đầy tim rồi!'); route(); };
     $('#bPrac').onclick = startPractice;
+    renderVipBox();
+  }
+  async function myOrders() {
+    if (!db) return [];
+    try { const s = await db.collection('orders').where('user', '==', U).get(); return s.docs.map(d => d.data()).sort((a, b) => b.created - a.created); } catch { return []; }
+  }
+  async function renderVipBox() {
+    const box = $('#vipBox'); if (!box) return;
+    const orders = await myOrders();
+    if (!$('#vipBox')) return;
+    const pend = orders.find(o => o.status === 'pending');
+    const last = orders[0];
+    box.innerHTML = `<div class="vipcard card" style="margin-top:12px"><h2>${I.crown} Rubix VIP</h2>
+      ${isVip() ? `<p style="margin:0 0 10px">Bạn đang là VIP đến <b>${new Date(VIP.until).toLocaleDateString('vi-VN')}</b>. Mua thêm để cộng dồn ngày.</p>` : ''}
+      <ul class="perks"><li>${I.heart} Tim vô hạn, sai không lo hết tim</li><li>${I.lock} Mở khóa mọi bài học ngay</li><li>${I.gem} Nhận x2 đá quý mỗi bài</li><li>${I.crown} Tên vàng + huy hiệu VIP trên bảng xếp hạng</li></ul>
+      <div class="plans">${PLANS.map(pl => `<button class="plan" data-plan="${pl.id}">${pl.tag ? `<em>${pl.tag}</em>` : ''}<b>${pl.name}</b><span>${vnd(pl.price)}</span><small>${pl.days} ngày · ${vnd(Math.round(pl.price / pl.days))}/ngày</small></button>`).join('')}</div>
+      ${pend ? `<p class="pending">Đơn ${esc(PLANS.find(x => x.id === pend.plan)?.name || '')} (${vnd(pend.amount)}) đang chờ admin duyệt.</p>` : last && last.status === 'rejected' ? `<p class="pending" style="color:var(--red)">Đơn gần nhất bị từ chối. Nếu đã chuyển tiền, hãy báo admin nhé.</p>` : ''}
+      <p class="note">Nhớ xin phép bố mẹ trước khi chuyển tiền nhé.</p></div>`;
+    box.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => buySheet(PLANS.find(x => x.id === b.dataset.plan), !!pend));
+  }
+  function buySheet(pl, hasPending) {
+    if (!db) { toast('Cần kết nối máy chủ (Firebase) để mua VIP'); return; }
+    const content = `RUBIX ${U} ${pl.id}`;
+    sheet(`<h3>${esc(pl.name)} · ${vnd(pl.price)}</h3>
+      <ol class="steps"><li>Mở app ngân hàng hoặc ví, quét mã QR bên dưới.</li><li>Nhập đúng số tiền <b>${vnd(pl.price)}</b>.</li><li>Nội dung chuyển khoản ghi: <span class="alg" id="ct">${esc(content)}</span> <button class="btn ghost" id="cp" style="min-height:36px;padding:4px 10px;font-size:14px">Sao chép</button></li><li>Chuyển xong bấm nút bên dưới, admin sẽ duyệt và bật VIP cho bạn.</li></ol>
+      <img src="assets/qr.jpg" alt="Mã QR chuyển khoản" class="qrimg">
+      ${hasPending ? '<p class="pending">Bạn đang có 1 đơn chờ duyệt. Chỉ gửi thêm nếu bạn vừa chuyển tiền cho gói khác.</p>' : ''}
+      <div class="row"><button class="btn ghost" id="cancel">Để sau</button><button class="btn ok" id="paid">Tôi đã chuyển khoản</button></div>`, (p, close) => {
+      p.querySelector('#cancel').onclick = close;
+      p.querySelector('#cp').onclick = async () => { try { await navigator.clipboard.writeText(content); toast('Đã sao chép nội dung'); } catch { toast('Hãy tự gõ: ' + content); } };
+      p.querySelector('#paid').onclick = async e => {
+        e.target.disabled = true; e.target.textContent = 'Đang gửi…';
+        try {
+          const id = U + '_' + Date.now();
+          await db.doc('orders/' + id).set({ id, user: U, name: P.name, plan: pl.id, days: pl.days, amount: pl.price, content, status: 'pending', created: Date.now() });
+          close(); toast('Đã gửi! Chờ admin duyệt nhé'); renderVipBox();
+        } catch { e.target.disabled = false; e.target.textContent = 'Tôi đã chuyển khoản'; toast('Gửi chưa được, thử lại nhé'); }
+      };
+    });
+  }
+
+  // ===== Trang quản trị =====
+  async function adminOK() {
+    if (!db) return false;
+    if (fbAuth) {
+      const want = String(ADMIN_CFG().email || '').toLowerCase();
+      return !!(want && fbAuth.currentUser && String(fbAuth.currentUser.email).toLowerCase() === want);
+    }
+    try { const u = await window.claude?.use?.('user'); return !!(await u?.isOwner()); } catch { return false; }
+  }
+  async function viewAdmin() {
+    const v = $('#view');
+    v.innerHTML = `<div class="view"><h1 style="font-size:32px;margin-bottom:12px">Quản trị</h1><p id="admMsg" style="color:var(--mut)">Đang kiểm tra quyền…</p><div id="adm"></div></div>`;
+    if (!db) { $('#admMsg').textContent = 'Trang quản trị cần kết nối Firebase.'; return; }
+    if (fbAuth && !fbAuth.currentUser) await new Promise(r => { const un = fbAuth.onAuthStateChanged(() => { un(); r(); }); setTimeout(r, 4000); });
+    if (!(await adminOK())) {
+      $('#admMsg').innerHTML = fbAuth ? `Đăng nhập bằng tài khoản Google admin để quản lý.${fbAuth.currentUser ? `<br>Đang đăng nhập: ${esc(fbAuth.currentUser.email)} (không phải admin).` : ''}` : 'Bạn không có quyền quản trị.';
+      if (fbAuth) {
+        $('#adm').innerHTML = `<div class="row"><button class="btn" id="gIn">Đăng nhập Google</button>${fbAuth.currentUser ? '<button class="btn ghost" id="gOut">Đăng xuất Google</button>' : ''}</div>`;
+        $('#gIn').onclick = async () => { try { await fbAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); viewAdmin(); } catch (x) { toast('Đăng nhập lỗi: ' + (x.code || x.message)); } };
+        $('#gOut')?.addEventListener('click', async () => { await fbAuth.signOut(); viewAdmin(); });
+      }
+      return;
+    }
+    $('#admMsg').textContent = fbAuth ? 'Admin: ' + fbAuth.currentUser.email : 'Bạn là chủ app.';
+    let orders = [], users = [], vips = {};
+    try {
+      const [o, u, vv] = await Promise.all([db.collection('orders').get(), db.collection('progress').get(), db.collection('vip').get()]);
+      orders = o.docs.map(d => d.data()).sort((a, b) => b.created - a.created);
+      users = u.docs.map(d => d.data()).sort((a, b) => (b.xp || 0) - (a.xp || 0));
+      vv.docs.forEach(d => { const x = d.data(); if (x.user) vips[x.user] = x; });
+    } catch (x) { $('#adm').innerHTML = `<p style="color:var(--red)">Không tải được dữ liệu: ${esc(x.code || x.message)}. Kiểm tra lại Rules trong Firebase.</p>`; return; }
+    const pending = orders.filter(o => o.status === 'pending');
+    const revenue = orders.filter(o => o.status === 'approved').reduce((a, o) => a + (o.amount || 0), 0);
+    const vipNow = Object.values(vips).filter(x => x.until > Date.now()).length;
+    const vipTxt = u => { const x = vips[u]; return x && x.until > Date.now() ? 'VIP đến ' + new Date(x.until).toLocaleDateString('vi-VN') : 'Thường'; };
+    $('#adm').innerHTML = `
+      <div class="grid2" style="margin-bottom:16px">
+        <div class="sbox">${I.user.replace('<svg', '<svg style="color:var(--blue)"')}<div><b>${users.length}</b><small>Người học</small></div></div>
+        <div class="sbox">${I.crown}<div><b>${vipNow}</b><small>Đang VIP</small></div></div>
+        <div class="sbox">${I.timer.replace('<svg', '<svg style="color:var(--org)"')}<div><b>${pending.length}</b><small>Đơn chờ duyệt</small></div></div>
+        <div class="sbox">${I.gem.replace('<svg', '<svg style="color:var(--green)"')}<div><b>${vnd(revenue)}</b><small>Đã duyệt</small></div></div>
+      </div>
+      <div class="card"><h2>Đơn chờ duyệt</h2>
+        <p class="note" style="margin:0 0 10px">Mở app ngân hàng, kiểm tra đúng số tiền và nội dung rồi mới duyệt.</p>
+        ${pending.length ? pending.map(o => `<div class="arow"><div><b>${esc(o.name || o.user)}</b> <small>@${esc(o.user)}</small><br><span>${esc(PLANS.find(x => x.id === o.plan)?.name || o.plan)} · <b>${vnd(o.amount)}</b></span><br><small>Nội dung: <span class="alg">${esc(o.content)}</span> · ${new Date(o.created).toLocaleString('vi-VN')}</small></div>
+          <div class="row" style="flex:none"><button class="btn ok" data-ok="${esc(o.id)}">Duyệt</button><button class="btn ghost" data-no="${esc(o.id)}" style="color:var(--red)">Từ chối</button></div></div>`).join('') : '<p style="color:var(--mut);margin:0">Không có đơn nào.</p>'}
+      </div>
+      <div class="card"><h2>Người học</h2><input id="uq" class="inp" placeholder="Tìm tên hoặc tên đăng nhập" style="margin-bottom:10px">
+        <div id="ulist">${users.map(x => `<div class="arow" data-u="${esc(x.user)}" data-s="${esc((x.name + ' ' + x.user).toLowerCase())}"><div><b>${esc(x.name || x.user)}</b> <small>@${esc(x.user)}</small><br><small>${+x.xp || 0} XP · chuỗi ${+x.streak || 0} · ${Object.keys(x.done || {}).length} bài · ${vipTxt(x.user)}</small></div>
+          <div class="row" style="flex:none"><button class="btn ghost" data-g7="${esc(x.user)}">+7 ngày VIP</button><button class="btn ghost" data-g30="${esc(x.user)}">+30 ngày</button><button class="btn ghost" data-off="${esc(x.user)}" style="color:var(--red)">Hủy VIP</button><button class="btn ghost" data-hp="${esc(x.user)}">Hồi tim</button></div></div>`).join('')}</div>
+      </div>
+      <div class="card"><h2>Lịch sử đơn</h2>${orders.filter(o => o.status !== 'pending').slice(0, 30).map(o => `<div class="arow"><div><b>${esc(o.name || o.user)}</b> · ${esc(PLANS.find(x => x.id === o.plan)?.name || o.plan)} · ${vnd(o.amount)}<br><small>${o.status === 'approved' ? 'Đã duyệt' : 'Đã từ chối'} · ${new Date(o.created).toLocaleString('vi-VN')}</small></div></div>`).join('') || '<p style="color:var(--mut);margin:0">Chưa có.</p>'}</div>
+      ${fbAuth ? '<button class="btn ghost wide" id="gOut2" style="margin-bottom:20px">Đăng xuất Google admin</button>' : ''}`;
+    const grant = async (user, days, plan) => {
+      const cur = vips[user] && vips[user].until > Date.now() ? vips[user].until : Date.now();
+      await db.doc('vip/' + user).set({ user, until: cur + days * 864e5, plan: plan || 'gift', at: Date.now() });
+    };
+    const act = async (fn, ok) => { try { await fn(); toast(ok); viewAdmin(); if (fbAuth || true) await loadVip(); } catch (x) { toast('Lỗi: ' + (x.code || x.message)); } };
+    v.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => { const o = orders.find(x => x.id === b.dataset.ok); act(async () => { await grant(o.user, o.days || PLANS.find(x => x.id === o.plan).days, o.plan); await db.doc('orders/' + o.id).set({ ...o, status: 'approved', doneAt: Date.now() }); }, 'Đã duyệt, VIP đã bật cho ' + o.user); });
+    v.querySelectorAll('[data-no]').forEach(b => b.onclick = () => { const o = orders.find(x => x.id === b.dataset.no); act(() => db.doc('orders/' + o.id).set({ ...o, status: 'rejected', doneAt: Date.now() }), 'Đã từ chối đơn'); });
+    v.querySelectorAll('[data-g7]').forEach(b => b.onclick = () => act(() => grant(b.dataset.g7, 7), 'Đã tặng 7 ngày VIP'));
+    v.querySelectorAll('[data-g30]').forEach(b => b.onclick = () => act(() => grant(b.dataset.g30, 30), 'Đã tặng 30 ngày VIP'));
+    v.querySelectorAll('[data-off]').forEach(b => b.onclick = () => act(() => db.doc('vip/' + b.dataset.off).set({ user: b.dataset.off, until: 0, plan: 'off', at: Date.now() }), 'Đã hủy VIP'));
+    v.querySelectorAll('[data-hp]').forEach(b => b.onclick = () => { const x = users.find(y => y.user === b.dataset.hp); act(() => db.doc('progress/' + x.user).set({ ...x, hearts: MAX_HEARTS, heartsTs: Date.now() }), 'Đã hồi đầy tim'); });
+    $('#uq').oninput = e => { const q = e.target.value.trim().toLowerCase(); v.querySelectorAll('#ulist .arow').forEach(r => r.classList.toggle('hide', !!q && !r.dataset.s.includes(q))); };
+    $('#gOut2')?.addEventListener('click', async () => { await fbAuth.signOut(); viewAdmin(); });
   }
 
   // ===== Khởi động =====
