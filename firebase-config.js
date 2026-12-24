@@ -1,3 +1,4 @@
+// Cấu hình Firebase của project rubix-27d81
 window.FIREBASE_CONFIG = {
   apiKey: "AIzaSyBQ_R44Yipc5KsMGxpe7wuwGHIBL4yETHA",
   authDomain: "rubix-27d81.firebaseapp.com",
@@ -8,6 +9,7 @@ window.FIREBASE_CONFIG = {
   measurementId: "G-1Y51N77KNH"
 };
 
+// Admin: Gmail đăng nhập trang quản trị + tên đăng nhập Rubix của bạn
 window.RUBIX_ADMIN = {
   email: "kingofgaming090815@gmail.com",
   users: ["quang"]

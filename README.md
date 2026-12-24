@@ -1,18 +1,15 @@
-# Rubix – bản Vercel + Firebase (có VIP & Admin)
+# Rubix – học rubik mỗi ngày (bản Vercel + Firebase)
 
-## Thiết lập 1 lần trong Firebase (console.firebase.google.com, project rubix-27d81)
-1. **Firestore Database** → Create database (asia-southeast1, Production mode) nếu chưa có.
-2. **Authentication** → Get started → Sign-in method → bật **Google**.
-3. **Authentication → Settings → Authorized domains** → Add domain → thêm tên miền Vercel của bạn (ví dụ `rubix.vercel.app`).
-4. Mở `firestore.rules`, đổi `EMAIL_ADMIN@gmail.com` thành Gmail của bạn → dán vào **Firestore → Rules** → Publish.
-5. Mở `js/firebase-config.js`, đổi `EMAIL_ADMIN@gmail.com` thành cùng Gmail đó, và `users` thành tên đăng nhập Rubix của bạn.
+## 1. Tạo Firebase
+1. Vào console.firebase.google.com → Add project (ví dụ tên `rubix`).
+2. Build → Firestore Database → Create database → chọn vị trí gần (asia-southeast1) → Start in production mode.
+3. Tab **Rules**: xóa hết, dán nội dung file `firestore.rules`, bấm Publish.
+4. Project settings (bánh răng) → Your apps → biểu tượng `</>` (Web) → đặt tên → Register app.
+5. Copy đoạn `firebaseConfig` và dán các giá trị vào file `js/firebase-config.js`.
 
-## Cập nhật Vercel
-Đưa toàn bộ thư mục (cả `assets/qr.jpg`) lên GitHub, Vercel tự cập nhật.
+## 2. Đăng lên Vercel
+Đưa cả thư mục lên GitHub (thay file cũ), Vercel sẽ tự cập nhật. Framework Preset: Other, không cần build.
 
-## Cách duyệt VIP
-1. Học sinh chọn gói trong Cửa hàng → quét QR → chuyển tiền với nội dung `RUBIX <tên đăng nhập> <W/M/Y>` → bấm "Tôi đã chuyển khoản".
-2. Bạn vào Hồ sơ → Trang quản trị (hoặc thêm `#admin` vào cuối link) → đăng nhập Google.
-3. Mở app ngân hàng, thấy đúng tiền và nội dung thì bấm **Duyệt** → VIP bật ngay.
-
-Giá: Tuần 2.000đ · Tháng 5.000đ · Năm 39.000đ (sửa trong `js/app.js`, mục PLANS).
+## Lưu ý
+- Tài khoản tạo trên bản cũ (lưu trong trình duyệt) không tự chuyển sang Firebase: hãy đăng ký lại.
+- Mã PIN chỉ là khóa đơn giản, đừng dùng mật khẩu thật.

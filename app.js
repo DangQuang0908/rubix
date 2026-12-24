@@ -772,7 +772,7 @@
     const content = `RUBIX ${U} ${pl.id}`;
     sheet(`<h3>${esc(pl.name)} · ${vnd(pl.price)}</h3>
       <ol class="steps"><li>Mở app ngân hàng hoặc ví, quét mã QR bên dưới.</li><li>Nhập đúng số tiền <b>${vnd(pl.price)}</b>.</li><li>Nội dung chuyển khoản ghi: <span class="alg" id="ct">${esc(content)}</span> <button class="btn ghost" id="cp" style="min-height:36px;padding:4px 10px;font-size:14px">Sao chép</button></li><li>Chuyển xong bấm nút bên dưới, admin sẽ duyệt và bật VIP cho bạn.</li></ol>
-      <img src="assets/qr.jpg" alt="Mã QR chuyển khoản" class="qrimg">
+      <img src="qr.jpg" alt="Mã QR chuyển khoản" class="qrimg">
       ${hasPending ? '<p class="pending">Bạn đang có 1 đơn chờ duyệt. Chỉ gửi thêm nếu bạn vừa chuyển tiền cho gói khác.</p>' : ''}
       <div class="row"><button class="btn ghost" id="cancel">Để sau</button><button class="btn ok" id="paid">Tôi đã chuyển khoản</button></div>`, (p, close) => {
       p.querySelector('#cancel').onclick = close;

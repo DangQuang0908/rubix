@@ -1,0 +1,18 @@
+RUBIX - CAP NHAT NHANH TREN MAY TINH
+
+1. Giai nen file zip ra mot thu muc co dinh (vd: Documents\rubix). Dung de trong Downloads roi xoa.
+2. Lan dau: bam dup CAP-NHAT.bat
+   - Neu may chua co Git, no se mo trang tai Git. Cai xong chay lai.
+   - Nhap ten + email GitHub (chi 1 lan).
+   - Dan link repo GitHub cua Rubix (vd https://github.com/DangQuang0908/rubix.git).
+   - Lan dau day len co the hien cua so dang nhap GitHub: dang nhap la xong.
+3. Nhung lan sau: sua file xong -> bam dup CAP-NHAT.bat -> Enter. Vercel tu cap nhat sau ~1 phut.
+
+XEM-THU.bat: mo app tren may de xem giao dien (dang nhap Google admin chi chay tren web that).
+
+Cac file:
+- index.html, app.js, cube.js, content.js, mascot.js : code app
+- firebase-config.js : cau hinh Firebase + email admin
+- firestore.rules     : Rules de dan vao Firebase (khong can day len, de tham khao)
+- qr.jpg              : ma QR chuyen khoan VIP
+- Gia VIP: mo app.js, tim chu PLANS, sua so sau price:
